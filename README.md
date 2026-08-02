@@ -166,8 +166,10 @@ compile-time-stack-usage-analyser/
 │   ├── test_code.c             # Baseline test cases
 │   └── run_rtos_eval.sh        # Automated evaluation runner
 ├── docs/
+│   ├── index.html              # Static GitHub Pages project showcase
 │   ├── development_log.md      # Architecture decisions & milestone log
-│   └── api.md                  # API documentation
+│   ├── api.md                  # API documentation
+│   └── deployment.md           # Deployment and usage guide
 ├── README.md                   # This file
 ├── DESIGN.md                   # Approach and design alternatives
 ├── IMPLEMENTATION.md           # LLVM-specific implementation details

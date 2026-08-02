@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compile-Time Stack Usage Analyzer project showcase for LLVM-native static stack analysis.">
+  <title>Compile-Time Stack Usage Analyzer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080a0f;
+      --panel: #10141d;
+      --panel-2: #151b26;
+      --text: #eef3f8;
+      --muted: #9ba8b7;
+      --line: #2b3546;
+      --green: #57d88f;
+      --cyan: #55c7ff;
+      --amber: #f4c15d;
+      --red: #ff6b6b;
+      --code: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background:
+        linear-gradient(180deg, rgba(85, 199, 255, 0.08), transparent 420px),
+        radial-gradient(circle at 15% 0%, rgba(87, 216, 143, 0.12), transparent 340px),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--body);
+      line-height: 1.6;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(8, 10, 15, 0.82);
+      backdrop-filter: blur(16px);
+    }
+
+    .nav {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 16px 0;
+    }
+
+    .brand {
+      font-family: var(--code);
+      font-size: 0.9rem;
+      color: var(--green);
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    main {
+      overflow: hidden;
+    }
+
+    section,
+    footer {
+      padding: 82px 0;
+    }
+
+    .wrap {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .hero {
+      min-height: calc(100vh - 64px);
+      display: grid;
+      align-items: center;
+      padding: 70px 0 48px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background:
+        linear-gradient(rgba(8, 10, 15, 0.2), rgba(8, 10, 15, 0.95)),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 86px),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 86px);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+      gap: 38px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 18px;
+      font-family: var(--code);
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    h1,
+    h2,
+    h3 {
+      line-height: 1.08;
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 780px;
+      font-size: clamp(3rem, 8vw, 6.8rem);
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: clamp(2rem, 4vw, 3.25rem);
+      margin-bottom: 18px;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+    }
+
+    .tagline {
+      max-width: 680px;
+      margin: 24px 0 32px;
+      color: var(--muted);
+      font-size: clamp(1.08rem, 2vw, 1.35rem);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 12px 18px;
+      border: 1px solid rgba(87, 216, 143, 0.55);
+      border-radius: 6px;
+      background: linear-gradient(180deg, rgba(87, 216, 143, 0.2), rgba(87, 216, 143, 0.08));
+      color: var(--text);
+      font-family: var(--code);
+      font-size: 0.92rem;
+      text-decoration: none;
+      box-shadow: 0 0 28px rgba(87, 216, 143, 0.16);
+    }
+
+    .button:hover {
+      border-color: var(--green);
+      transform: translateY(-1px);
+    }
+
+    .hero-console {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(16, 20, 29, 0.78);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .console-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+
+    .dot:nth-child(2) {
+      background: var(--amber);
+    }
+
+    .dot:nth-child(3) {
+      background: var(--green);
+    }
+
+    .console-body {
+      padding: 20px;
+      font-family: var(--code);
+      font-size: 0.92rem;
+      color: #d8e9f7;
+    }
+
+    .prompt {
+      color: var(--green);
+    }
+
+    .console-line {
+      margin: 0 0 10px;
+      white-space: nowrap;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      background: var(--line);
+    }
+
+    .metric {
+      padding: 16px;
+      background: var(--panel);
+    }
+
+    .metric strong {
+      display: block;
+      font-family: var(--code);
+      color: var(--cyan);
+      font-size: 1.4rem;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .section-intro {
+      max-width: 760px;
+      margin-bottom: 30px;
+      color: var(--muted);
+      font-size: 1.04rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+    }
+
+    th,
+    td {
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--cyan);
+      font-family: var(--code);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td code,
+    .mono {
+      font-family: var(--code);
+    }
+
+    .yes {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .no {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .diagram-band {
+      background: #0b0e15;
+      border-block: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(140px, 1fr));
+      gap: 16px;
+      align-items: stretch;
+      position: relative;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 150px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(21, 27, 38, 0.96), rgba(16, 20, 29, 0.96));
+    }
+
+    .stage::after {
+      content: ">";
+      position: absolute;
+      right: -17px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--green);
+      font-family: var(--code);
+      font-size: 1.4rem;
+      z-index: 1;
+    }
+
+    .stage:last-child::after {
+      content: "";
+    }
+
+    .stage-label {
+      display: inline-flex;
+      margin-bottom: 14px;
+      padding: 4px 8px;
+      border: 1px solid rgba(85, 199, 255, 0.35);
+      border-radius: 999px;
+      color: var(--cyan);
+      font-family: var(--code);
+      font-size: 0.74rem;
+    }
+
+    .stage-title {
+      margin-bottom: 8px;
+      font-family: var(--code);
+      font-size: 1rem;
+    }
+
+    .stage-copy {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 34px;
+      align-items: center;
+    }
+
+    .demo-frame {
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(135deg, rgba(85, 199, 255, 0.1), transparent),
+        var(--panel);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .demo-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-placeholder {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--code);
+    }
+
+    .terminal {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #05070b;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+      overflow: hidden;
+    }
+
+    .terminal pre {
+      margin: 0;
+      padding: 22px;
+      overflow-x: auto;
+      color: #d8e9f7;
+      font-family: var(--code);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    .terminal .warn {
+      color: var(--amber);
+    }
+
+    .terminal .ok {
+      color: var(--green);
+    }
+
+    .structure-table td:nth-child(3) {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: #06080c;
+    }
+
+    .footer-content {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 20px;
+      color: var(--muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--code);
+    }
+
+    .footer-links a {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--green);
+    }
+
+    @media (max-width: 900px) {
+      .hero {
+        min-height: auto;
+      }
+
+      .hero-grid,
+      .split {
+        grid-template-columns: 1fr;
+      }
+
+      .pipeline {
+        grid-template-columns: 1fr;
+      }
+
+      .stage {
+        min-height: auto;
+      }
+
+      .stage::after {
+        content: "v";
+        right: 50%;
+        top: auto;
+        bottom: -24px;
+        transform: translateX(50%);
+      }
+
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .nav {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .nav-links {
+        gap: 10px 14px;
+      }
+
+      section,
+      footer {
+        padding: 56px 0;
+      }
+
+      .console-line {
+        white-space: normal;
+      }
+
+      th,
+      td {
+        padding: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav" aria-label="Primary navigation">
+      <a class="brand" href="#top">stack-analyzer</a>
+      <div class="nav-links">
+        <a href="#why">Why</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#demo">Demo</a>
+        <a href="#output">Output</a>
+        <a href="#status">Status</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">LLVM static analysis / RTOS stack safety</p>
+          <h1 id="hero-title">Compile-Time Stack Usage Analyzer</h1>
+          <p class="tagline">LLVM-native static analysis for worst-case stack usage</p>
+          <div class="button-row">
+            <a class="button" href="https://github.com/Shash-J/Compile-Time-Stack-Usage-Analyzer" target="_blank" rel="noreferrer">View on GitHub</a>
+          </div>
+        </div>
+
+        <aside class="hero-console" aria-label="Analyzer summary">
+          <div class="console-bar" aria-hidden="true">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+          <div class="console-body">
+            <p class="console-line"><span class="prompt">$</span> python analyzer.py --threshold 1024</p>
+            <p class="console-line">building call graph...</p>
+            <p class="console-line">propagating cumulative stack depths...</p>
+            <p class="console-line">status: <span class="ok">OK</span> / recursion: <span class="warn">detected</span></p>
+            <div class="metric-grid" aria-label="Feature highlights">
+              <div class="metric"><strong>LLVM</strong><span>Machine frame sizes</span></div>
+              <div class="metric"><strong>SCC</strong><span>Recursion detection</span></div>
+              <div class="metric"><strong>RTOS</strong><span>Task safety reporting</span></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="why" aria-labelledby="why-title">
+      <div class="wrap">
+        <h2 id="why-title">Why It Exists</h2>
+        <p class="section-intro">Compiler flags can report local frame sizes, but embedded and RTOS systems need whole-program cumulative stack depth across call chains.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Coverage</th>
+                <th>Call-chain aware?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>GCC -fstack-usage</code></td>
+                <td>Per-function</td>
+                <td class="no">No</td>
+              </tr>
+              <tr>
+                <td><code>Clang -Wframe-larger-than</code></td>
+                <td>Per-frame</td>
+                <td class="no">No</td>
+              </tr>
+              <tr>
+                <td><strong>This tool</strong></td>
+                <td>Whole-program cumulative</td>
+                <td class="yes">Yes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="diagram-band" id="architecture" aria-labelledby="architecture-title">
+      <div class="wrap">
+        <h2 id="architecture-title">Architecture</h2>
+        <p class="section-intro">The analyzer follows the LLVM pipeline from C source to IR, extracts call graph and machine-frame metadata, then computes worst-case stack depth in Python.</p>
+        <div class="pipeline" aria-label="Pipeline from C file to stack usage report">
+          <article class="stage">
+            <span class="stage-label">input</span>
+            <h3 class="stage-title">.c file</h3>
+            <p class="stage-copy">User C program, RTOS task code, or embedded firmware module.</p>
+          </article>
+          <article class="stage">
+            <span class="stage-label">LLVM IR</span>
+            <h3 class="stage-title">clang -S -emit-llvm</h3>
+            <p class="stage-copy">Produces <span class="mono">upload.ll</span> for downstream LLVM tooling.</p>
+          </article>
+          <article class="stage">
+            <span class="stage-label">C++ passes</span>
+            <h3 class="stage-title">stack-extractor + collector</h3>
+            <p class="stage-copy">Emits <span class="mono">cg.json</span> and <span class="mono">sizes.json</span> using LLVM call graph and MachineFrameInfo data.</p>
+          </article>
+          <article class="stage">
+            <span class="stage-label">solver</span>
+            <h3 class="stage-title">analyzer.py</h3>
+            <p class="stage-copy">Propagates stack costs, detects SCC recursion, and applies thresholds.</p>
+          </article>
+          <article class="stage">
+            <span class="stage-label">output</span>
+            <h3 class="stage-title">terminal report</h3>
+            <p class="stage-copy">Worst-case depths, call chains, recursion warnings, and RTOS task safety tables.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="demo" aria-labelledby="demo-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="demo-title">Demo</h2>
+          <p class="section-intro">Drop in a short recording of the local dashboard flow: paste C code, run analysis, and inspect the stack report.</p>
+        </div>
+        <div class="demo-frame">
+          <!-- Replace demo/dashboard-demo.mp4 with your local dashboard recording, or swap this <video> for an <img src="demo/dashboard-demo.gif">. -->
+          <video controls preload="metadata" poster="" aria-label="Dashboard demo video placeholder">
+            <source src="demo/dashboard-demo.mp4" type="video/mp4">
+          </video>
+          <div class="video-placeholder" aria-hidden="true">
+            demo/dashboard-demo.mp4<br>
+            dashboard recording placeholder
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="output" aria-labelledby="output-title">
+      <div class="wrap">
+        <h2 id="output-title">Sample Output</h2>
+        <p class="section-intro">The CLI report highlights recursion risks, per-entry cumulative depths, and the deepest static call chains.</p>
+        <div class="terminal" role="region" aria-label="Sample terminal output">
+          <div class="console-bar" aria-hidden="true">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+<pre><code>+---------------------------------------------------+
+| ^ COMPILE-TIME STACK USAGE ANALYZER ^             |
+| LLVM-Native High-Fidelity Static Frame Estimation |
++---------------------------------------------------+
+
++-------------------- WARNING: RECURSION ---------------------+
+| ^ Recursion Loop: factorial -&gt; factorial                     |
+| ^ Recursion Loop: functionB -&gt; functionA -&gt; functionB        |
++-------------------------------------------------------------+
+
+Entry Point Cumulative Stack Depths:
++-------------------------------+---------------+------------------+--------+
+| Entry Point / Function Name    | Frame (Own)   | Worst-Case Depth | Status |
++-------------------------------+---------------+------------------+--------+
+| main                           |    24 B       |       600 B      | OK     |
++-------------------------------+---------------+------------------+--------+
+
+Top-5 Deepest Call Chains:
+Call chain: main  [600 bytes cumulative]
+`-- main (24 B frame) -&gt; printf, process, functionA
+    `-- process (552 B frame) -&gt; factorial
+        `-- factorial (24 B frame) -&gt; factorial</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="status" aria-labelledby="status-title">
+      <div class="wrap">
+        <h2 id="status-title">Project Structure / Deliverables Status</h2>
+        <p class="section-intro">The implementation combines LLVM C++ passes, a Python graph solver, a local dashboard, and evaluation artifacts.</p>
+        <div class="table-wrap structure-table">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Deliverable</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>Per-function frame estimator (alloca, spills, padding) on MachineFunction</td>
+                <td>Complete</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>Call graph traversal, worst-case cumulative depth per entry point</td>
+                <td>Complete</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>Recursion detection (SCC), indirect call upper bound, inlining effects</td>
+                <td>Complete</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>CLI tool: top-N deepest call chains with per-function breakdown</td>
+                <td>Complete</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>RTOS evaluation comparing estimates to expected stack usage</td>
+                <td>Complete</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-content">
+      <span>Compile-Time Stack Usage Analyzer</span>
+      <div class="footer-links">
+        <a href="https://github.com/Shash-J/Compile-Time-Stack-Usage-Analyzer" target="_blank" rel="noreferrer">GitHub Repo</a>
+        <a href="#" aria-label="Resume site placeholder">Resume Site</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const video = document.querySelector(".demo-frame video");
+    const placeholder = document.querySelector(".video-placeholder");
+
+    if (video && placeholder) {
+      video.addEventListener("loadedmetadata", () => {
+        placeholder.style.display = "none";
+      });
+
+      video.addEventListener("error", () => {
+        placeholder.style.display = "block";
+      });
+    }
+  </script>
+</body>
+</html>

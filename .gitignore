@@ -21,6 +21,7 @@ ENV/
 /test/*.ll
 /test/*.o
 /test/*.su
+/test/*.json
 
 # IDE folders
 /.vscode/
